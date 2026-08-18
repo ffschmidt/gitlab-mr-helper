@@ -23,7 +23,7 @@ VALID_TYPES = {"reply", "comment", "resolve"}
 
 def state_dir() -> Path:
     base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    return Path(base) / "fft-gitlab"
+    return Path(base) / "gitlab-mr-helper"
 
 
 def _queue_root() -> Path:

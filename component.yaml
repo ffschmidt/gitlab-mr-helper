@@ -4,7 +4,7 @@ version: 0.3.0
 description: Closed-system GitLab MR review -- read MRs and comments, then stage/edit replies/comments/resolves and submit them (via glab) only after one explicit final approval
 kind: command
 source: ""
-exec: bin/fft-gitlab
+exec: bin/gmh
 commands:
   - name: gitlab
     short: Read GitLab MRs/comments and queue reply/comment/resolve actions, submitted via glab only after explicit approval

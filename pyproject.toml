@@ -1,0 +1,16 @@
+[project]
+name = "gitlab-mr-helper"
+version = "0.3.0"
+description = "Closed-system GitLab MR review: read MRs/comments, stage replies/comments/resolves, submit only after explicit approval."
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+gmh = "fft_gitlab.cli:main"
+
+[tool.setuptools]
+packages = ["fft_gitlab"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"

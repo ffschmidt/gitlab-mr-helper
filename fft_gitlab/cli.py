@@ -11,7 +11,9 @@ from . import glabclient, mr, queue
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="fft gitlab",
+        # No explicit prog: argparse defaults to basename(sys.argv[0]), which is
+        # already correct whether this runs as `fft gitlab ...` (fft execs this
+        # script directly, argv[0] is its path) or standalone as `gitlab-mr-helper`.
         description=(
             "Read GitLab merge requests and their comments, and stage review actions "
             "(reply/comment/resolve) locally -- review and edit them, and only submit "
