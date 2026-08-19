@@ -34,14 +34,22 @@ and adds that missing stop for anything that writes.
 
 ## Install
 
-Standalone (puts `gmh` on your `PATH`):
+Standalone (puts `gmh` on your `PATH`), no checkout needed:
 
 ```sh
-pipx install .          # recommended -- isolated environment
-# or: pip install --user .
+pipx install git+https://github.com/ffschmidt/gitlab-mr-helper.git   # recommended -- isolated environment
+# or: pip install --user git+https://github.com/ffschmidt/gitlab-mr-helper.git
+# from a local checkout instead: pipx install . / pip install --user .
 ```
 
-As an `fft` component:
+As an `fft` component, from the published release (no checkout needed):
+
+```sh
+fft component install ffschmidt/gitlab-mr-helper
+# pin a version: fft component install ffschmidt/gitlab-mr-helper@v0.3.0
+```
+
+Or from a local checkout:
 
 ```sh
 fft component install --path .
@@ -125,3 +133,39 @@ direct `glab auth login` call so token handling isn't duplicated here.
 `glab mr note resolve` is marked experimental by GitLab CLI itself; if it misbehaves, the
 error from `glab` is surfaced as-is and the queued item stays queued (it's not silently
 dropped on failure).
+
+## Releasing a new version
+
+`fft component install owner/repo` only accepts a GitHub *release*, matched by exact asset
+filename (verified against `fft-cli`'s own source, `internal/component/install.go`/
+`archive.go` -- not guessed from docs):
+
+- one archive per platform, named exactly
+  `fft-component-gitlab_<version-without-v>_<os>_<arch>.tar.gz` (`.zip` on Windows) --
+  `gitlab` is `component.yaml`'s `name:` field, not the repo name. `<os>`/`<arch>` must match
+  Go's `runtime.GOOS`/`GOARCH` values.
+- flat archive layout, no wrapping directory: `component.yaml` and `bin/` at the archive
+  root. The executable bit on `bin/gmh` must already be set when the archive is created.
+- a `checksums.txt` release asset (exact name), one `<sha256>  <filename>` line per archive,
+  SHA256 over the raw archive bytes. A release without one is refused at install time.
+
+Since this component is pure Python (byte-identical everywhere), one build serves every
+platform -- just repackage it under each platform's filename instead of cross-compiling:
+
+```sh
+version=$(grep '^version:' component.yaml | awk '{print $2}')
+stage=$(mktemp -d) && mkdir -p "$stage/bin"
+cp component.yaml "$stage/" && cp bin/gmh "$stage/bin/" && chmod +x "$stage/bin/gmh"
+cp -r fft_gitlab "$stage/" # *.py only, no __pycache__
+
+dist=$(mktemp -d)
+for platform in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64; do
+  (cd "$stage" && tar czf "$dist/fft-component-gitlab_${version}_${platform}.tar.gz" component.yaml bin fft_gitlab)
+done
+(cd "$stage" && zip -qr "$dist/fft-component-gitlab_${version}_windows_amd64.zip" component.yaml bin fft_gitlab)
+(cd "$dist" && shasum -a 256 *.tar.gz *.zip > checksums.txt)
+```
+
+Then: bump `version:` in `component.yaml` (and `pyproject.toml`), commit, `git tag v<version>
+&& git push origin v<version>`, and create a GitHub release for that tag with every file in
+`$dist` attached (all `.tar.gz`/`.zip` archives plus `checksums.txt`).
