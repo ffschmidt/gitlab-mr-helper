@@ -50,7 +50,9 @@ def create_note(
     line: str | None = None,
     old_line: str | None = None,
 ) -> str:
-    args = ["mr", "note", mr, "-R", project, "-m", body]
+    # "create" is required explicitly -- the bare `glab mr note <mr>` form is a different,
+    # more limited command (only -R/--help) that does not accept --reply/--file/-m at all.
+    args = ["mr", "note", "create", mr, "-R", project, "-m", body]
     if reply_to:
         args += ["--reply", reply_to]
     if file:
@@ -63,6 +65,10 @@ def create_note(
 
 
 def resolve_discussion(project: str, mr: str, discussion: str) -> str:
+    # Verified against glab's own source (mr_note_resolve.go): with 2 positional args,
+    # discussion-id is always args[len(args)-1] (last) and mr/branch is args[0] (first) --
+    # `glab mr note resolve <mr> <discussion-id>`. The --help USAGE line renders misleadingly
+    # (looks like discussion-first); the Go source is the ground truth, not that text.
     return _run(["mr", "note", "resolve", mr, discussion, "-R", project])
 
 
@@ -102,15 +108,22 @@ def resolve_project(explicit: str | None) -> str:
 
 
 def _parse_project_from_remote(url: str) -> str | None:
+    # Keeps the host (returns "host/owner/repo", the format `-R`/`--repo` accepts) rather
+    # than just "owner/repo" -- with more than one GitLab host authenticated in glab (e.g.
+    # a stray gitlab.com entry alongside the real one), a host-less project string lets glab
+    # resolve against the wrong instance and 404 instead of erroring clearly.
     url = url.strip()
     if url.endswith(".git"):
         url = url[: -len(".git")]
     if url.startswith("git@") or (":" in url and "://" not in url):
-        _, _, path = url.partition(":")
+        host_part, _, path = url.partition(":")
+        host = host_part.rpartition("@")[2] or host_part
     elif "://" in url:
         _, _, rest = url.partition("://")
-        _, _, path = rest.partition("/")
+        host, _, path = rest.partition("/")
     else:
         return None
     path = path.strip("/")
-    return path or None
+    if not host or not path:
+        return None
+    return f"{host}/{path}"
